@@ -5,14 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>J&J Finanzas 2027 — FinHogar</title>
   <meta name="theme-color" content="#090d16" />
-  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="J&J Finanzas" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23064e3b'/%3E%3Ccircle cx='50' cy='50' r='38' fill='%2310b981' fill-opacity='0.2' stroke='%2310b981' stroke-width='4'/%3E%3Ctext x='50' y='59' font-family='Arial,sans-serif' font-size='28' font-weight='bold' fill='%23ecfdf5' text-anchor='middle'%3EJ%26J%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23064e3b'/%3E%3Ctext x='90' y='108' font-family='Arial,sans-serif' font-size='54' font-weight='bold' fill='%2334d399' text-anchor='middle'%3EJ%26J%3C/text%3E%3C/svg%3E" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -66,25 +63,6 @@
     window.SQL_SETUP_SCRIPT = "-- ============================================================================\n-- J&J FINANZAS 2027 - CONFIGURACI\u00d3N COMPLETA DE BASE DE DATOS SUPABASE\n-- Proyecto: jycxmijsozgbgkdvyota\n-- Ejecuta todo este bloque en Supabase -> SQL Editor -> Run\n-- ============================================================================\n\ncreate extension if not exists pgcrypto;\n\n-- 1. Ajustes generales del hogar\ncreate table if not exists public.household_settings (\n  id text primary key default 'main',\n  household_name text not null default 'Hogar J&J 2027',\n  responsables jsonb not null default '[\"J&J\",\"Jenniffer\",\"Jonathan\",\"Kristei\",\"Denahi\",\"Deni & Kris\",\"Gatos\"]'::jsonb,\n  onboarding_done boolean not null default false,\n  updated_at timestamptz not null default now()\n);\n\n-- 2. Cuentas bancarias, billeteras, tarjetas de cr\u00e9dito y ahorros del hogar\ncreate table if not exists public.accounts (\n  id text primary key,\n  name text not null,\n  owner text not null default 'J&J',\n  type text not null check (type in ('ahorros', 'credito', 'ahorro_hogar', 'efectivo')),\n  initial_balance numeric not null default 0,\n  gmf_4x1000 boolean not null default false,\n  credit_limit numeric not null default 0,\n  cutoff_day integer,\n  due_day integer,\n  color text not null default '#10b981',\n  archived boolean not null default false,\n  sort_order integer not null default 100,\n  created_at timestamptz not null default now()\n);\n\n-- 3. Categor\u00edas de ingresos y egresos\ncreate table if not exists public.categories (\n  id text primary key,\n  name text not null,\n  type text not null check (type in ('ingreso', 'egreso')),\n  color text not null default '#10b981',\n  default_budget numeric not null default 0,\n  sort_order integer not null default 100,\n  created_at timestamptz not null default now()\n);\n\n-- 4. Presupuestos mensuales por categor\u00eda (ej. 2027-01 a 2027-12)\ncreate table if not exists public.budgets (\n  id uuid primary key default gen_random_uuid(),\n  month_key text not null,\n  category_id text not null references public.categories(id) on delete cascade,\n  amount numeric not null default 0,\n  updated_at timestamptz not null default now(),\n  unique (month_key, category_id)\n);\n\n-- 5. Deudas externas y tablas de amortizaci\u00f3n\ncreate table if not exists public.debts (\n  id text primary key,\n  name text not null,\n  creditor text,\n  initial_total numeric not null default 0,\n  initial_paid numeric not null default 0,\n  monthly_payment numeric not null default 0,\n  interest_rate numeric not null default 0,\n  total_installments integer not null default 1,\n  due_day integer not null default 15,\n  schedule jsonb not null default '[]'::jsonb,\n  notes text,\n  created_at timestamptz not null default now()\n);\n\n-- 6. Cuentas por cobrar (Pr\u00e9stamos a terceros tratados como ahorro futuro)\ncreate table if not exists public.receivables (\n  id text primary key,\n  debtor text not null,\n  concept text not null,\n  initial_amount numeric not null default 0,\n  due_date date,\n  notes text,\n  created_at timestamptz not null default now()\n);\n\n-- 7. Metas / Bolsillos virtuales de ahorro (reservan dinero del disponible)\ncreate table if not exists public.savings_goals (\n  id text primary key,\n  name text not null,\n  target_amount numeric not null default 0,\n  current_amount numeric not null default 0,\n  linked_account_id text,\n  deadline date,\n  color text not null default '#06b6d4',\n  created_at timestamptz not null default now()\n);\n\n-- 8. Pagos e ingresos recurrentes / recordatorios con fecha editable\ncreate table if not exists public.recurring_items (\n  id text primary key,\n  name text not null,\n  type text not null check (type in ('ingreso', 'egreso', 'abono_deuda')),\n  amount numeric not null default 0,\n  category_id text,\n  account_id text,\n  target_account_id text,\n  debt_id text,\n  responsable text not null default 'J&J',\n  day_of_month integer not null default 1,\n  paid_months jsonb not null default '[]'::jsonb,\n  active boolean not null default true,\n  created_at timestamptz not null default now()\n);\n\n-- 9. Movimientos (Ingresos, Gastos, Compras TC a cuotas, Abonos, Transferencias, CxC)\ncreate table if not exists public.transactions (\n  id text primary key,\n  tx_date date not null,\n  month_key text not null,\n  type text not null check (type in ('ingreso', 'egreso', 'abono_deuda', 'transferencia', 'prestamo_cxc')),\n  cxc_direction text,\n  amount numeric not null default 0,\n  expected_amount numeric,\n  gmf_amount numeric not null default 0,\n  account_id text,\n  target_account_id text,\n  debt_id text,\n  receivable_id text,\n  category_id text,\n  concept text not null,\n  responsable text not null default 'J&J',\n  installments integer not null default 1,\n  interest_rate numeric not null default 0,\n  status text not null default 'confirmado' check (status in ('confirmado', 'pendiente')),\n  notes text,\n  created_by text,\n  created_at timestamptz not null default now()\n);\n\n-- ============================================================================\n-- SEGURIDAD (ROW LEVEL SECURITY): Solo usuarios autenticados del hogar\n-- ============================================================================\nalter table public.household_settings enable row level security;\nalter table public.accounts enable row level security;\nalter table public.categories enable row level security;\nalter table public.budgets enable row level security;\nalter table public.debts enable row level security;\nalter table public.receivables enable row level security;\nalter table public.savings_goals enable row level security;\nalter table public.recurring_items enable row level security;\nalter table public.transactions enable row level security;\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.household_settings;\ncreate policy \"Hogar JJ acceso autenticado\" on public.household_settings for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.accounts;\ncreate policy \"Hogar JJ acceso autenticado\" on public.accounts for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.categories;\ncreate policy \"Hogar JJ acceso autenticado\" on public.categories for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.budgets;\ncreate policy \"Hogar JJ acceso autenticado\" on public.budgets for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.debts;\ncreate policy \"Hogar JJ acceso autenticado\" on public.debts for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.receivables;\ncreate policy \"Hogar JJ acceso autenticado\" on public.receivables for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.savings_goals;\ncreate policy \"Hogar JJ acceso autenticado\" on public.savings_goals for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.recurring_items;\ncreate policy \"Hogar JJ acceso autenticado\" on public.recurring_items for all to authenticated using (true) with check (true);\n\ndrop policy if exists \"Hogar JJ acceso autenticado\" on public.transactions;\ncreate policy \"Hogar JJ acceso autenticado\" on public.transactions for all to authenticated using (true) with check (true);\n\n-- ============================================================================\n-- SINCRONIZACI\u00d3N EN TIEMPO REAL ENTRE CELULARES\n-- ============================================================================\ndo $$\ndeclare\n  t text;\nbegin\n  foreach t in array array[\n    'household_settings','accounts','categories','budgets',\n    'debts','receivables','savings_goals','recurring_items','transactions'\n  ] loop\n    if not exists (\n      select 1 from pg_publication_tables\n      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t\n    ) then\n      execute format('alter publication supabase_realtime add table public.%I', t);\n    end if;\n  end loop;\nend $$;\n\n-- ============================================================================\n-- DATOS INICIALES PRECONFIGURADOS DE JENNIFFER, JONATHAN Y EL HOGAR\n-- ============================================================================\ninsert into public.household_settings (id, household_name, responsables, onboarding_done)\nvalues ('main', 'Hogar J&J 2027', '[\"J&J\",\"Jenniffer\",\"Jonathan\",\"Kristei\",\"Denahi\",\"Deni & Kris\",\"Gatos\"]'::jsonb, false)\non conflict (id) do nothing;\n\ninsert into public.accounts (id, name, owner, type, initial_balance, gmf_4x1000, cutoff_day, due_day, color, sort_order) values\n  ('acc_bbva_jenni', 'BBVA Jenni', 'Jenniffer', 'ahorros', 0, false, null, null, '#10b981', 1),\n  ('acc_nu_jenni', 'NuBank Jenni', 'Jenniffer', 'ahorros', 0, false, null, null, '#a855f7', 2),\n  ('acc_bold_jenni', 'Bold Jenni', 'Jenniffer', 'ahorros', 0, false, null, null, '#3b82f6', 3),\n  ('acc_davi_jenni', 'Davivienda Jenni', 'Jenniffer', 'ahorros', 0, false, null, null, '#f97316', 4),\n  ('acc_nequi_jenni', 'Nequi Jenni', 'Jenniffer', 'ahorros', 0, false, null, null, '#ec4899', 5),\n  ('acc_daviplata_jenni', 'Daviplata Jenni', 'Jenniffer', 'ahorros', 0, false, null, null, '#ef4444', 6),\n  ('acc_tc_bbva_jenni', 'TC BBVA Jenni', 'Jenniffer', 'credito', 0, false, 15, 30, '#f43f5e', 7),\n  ('acc_tc_nu_jenni', 'TC NuBank Jenni', 'Jenniffer', 'credito', 0, false, 15, 30, '#e11d48', 8),\n  ('acc_bbva_jona', 'BBVA Jonathan', 'Jonathan', 'ahorros', 0, false, null, null, '#10b981', 9),\n  ('acc_davi_jona', 'Davivienda Jonathan', 'Jonathan', 'ahorros', 0, false, null, null, '#f97316', 10),\n  ('acc_nequi_jona', 'Nequi Jonathan', 'Jonathan', 'ahorros', 0, false, null, null, '#ec4899', 11),\n  ('acc_daviplata_jona', 'Daviplata Jonathan', 'Jonathan', 'ahorros', 0, false, null, null, '#ef4444', 12),\n  ('acc_tc_nu_jona', 'TC NuBank Jonathan', 'Jonathan', 'credito', 0, false, 15, 30, '#f43f5e', 13),\n  ('acc_onvacation', 'Ahorro OnVacation', 'J&J', 'ahorro_hogar', 0, false, null, null, '#06b6d4', 14),\n  ('acc_chevyplan', 'Ahorro ChevyPlan', 'J&J', 'ahorro_hogar', 0, false, null, null, '#0284c7', 15),\n  ('acc_efectivo', 'Efectivo Hogar', 'J&J', 'efectivo', 0, false, null, null, '#22c55e', 16)\non conflict (id) do nothing;\n\ninsert into public.categories (id, name, type, color, default_budget, sort_order) values\n  ('cat_ing_jenni', 'Sueldo Jenni', 'ingreso', '#10b981', 1528000, 1),\n  ('cat_ing_jsg', 'Sueldo JSG', 'ingreso', '#34d399', 754000, 2),\n  ('cat_ing_negocio', 'Negocio', 'ingreso', '#059669', 0, 3),\n  ('cat_ing_otros', 'Otros / Comisiones', 'ingreso', '#14b8a6', 6085000, 4),\n  ('cat_egr_vivienda', 'Vivienda', 'egreso', '#f43f5e', 1500000, 10),\n  ('cat_egr_servicios', 'Servicios', 'egreso', '#fb923c', 195000, 11),\n  ('cat_egr_alimentacion', 'Alimentaci\u00f3n', 'egreso', '#f59e0b', 750000, 12),\n  ('cat_egr_transporte', 'Transporte', 'egreso', '#38bdf8', 330000, 13),\n  ('cat_egr_educacion', 'Educaci\u00f3n', 'egreso', '#818cf8', 180000, 14),\n  ('cat_egr_salud', 'Salud', 'egreso', '#ec4899', 50000, 15),\n  ('cat_egr_ahorro', 'Ahorro', 'egreso', '#06b6d4', 90000, 16),\n  ('cat_egr_variables', 'Gastos Variables', 'egreso', '#a855f7', 820000, 17),\n  ('cat_egr_deudas', 'Deudas', 'egreso', '#ef4444', 335000, 18)\non conflict (id) do nothing;\n\ninsert into public.savings_goals (id, name, target_amount, current_amount, color) values\n  ('goal_emergencia', 'Fondo de Emergencia J&J', 5000000, 0, '#06b6d4'),\n  ('goal_hogar', 'Meta Hogar / Vacaciones', 3000000, 0, '#0ea5e9')\non conflict (id) do nothing;\n\ninsert into public.recurring_items (id, name, type, amount, category_id, account_id, responsable, day_of_month) values\n  ('rec_sueldo_jenni', 'Salario Jenniffer', 'ingreso', 1528000, 'cat_ing_jenni', 'acc_bbva_jenni', 'Jenniffer', 1),\n  ('rec_sueldo_jsg', 'Salario JSG Jonathan', 'ingreso', 754000, 'cat_ing_jsg', 'acc_bbva_jona', 'Jonathan', 5),\n  ('rec_arriendo', 'Pago de Arriendo', 'egreso', 950000, 'cat_egr_vivienda', 'acc_bbva_jenni', 'J&J', 1),\n  ('rec_agua', 'Agua Casa', 'egreso', 103000, 'cat_egr_servicios', 'acc_nequi_jenni', 'J&J', 5),\n  ('rec_etb_cel', 'ETB Celular Jonathan', 'egreso', 38070, 'cat_egr_servicios', 'acc_nequi_jona', 'Jonathan', 7),\n  ('rec_etb_casa', 'ETB Internet Casa', 'egreso', 31950, 'cat_egr_servicios', 'acc_nequi_jona', 'J&J', 8),\n  ('rec_gas', 'Gas Casa', 'egreso', 5840, 'cat_egr_servicios', 'acc_nequi_jenni', 'J&J', 8),\n  ('rec_crunchy', 'Crunchyroll', 'egreso', 15900, 'cat_egr_servicios', 'acc_nu_jenni', 'J&J', 11)\non conflict (id) do nothing;\n";
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
-    }
-
-    // Captura temprana del instalador nativo PWA (Chrome / Edge / Android) y registro del Service Worker
-    window.__deferredPwaPrompt = null;
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      window.__deferredPwaPrompt = e;
-      window.dispatchEvent(new Event("pwa-prompt-ready"));
-    });
-    window.addEventListener("appinstalled", () => {
-      window.__deferredPwaPrompt = null;
-      window.dispatchEvent(new Event("pwa-installed"));
-    });
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch((err) => {
-          console.warn("SW registro:", err);
-        });
-      });
     }
   </script>
 
@@ -524,11 +502,6 @@
             <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" />
           </svg>
         ),
-        download: (
-          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-        ),
         close: (
           <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -537,119 +510,6 @@
       };
       return icons[name] || null;
     };
-
-
-    // =========================================================================
-    // HOOK Y ASISTENTE INTELIGENTE DE INSTALACIÓN COMO APP WEB (PWA)
-    // =========================================================================
-    function usePwaInstall() {
-      const checkStandalone = () =>
-        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
-        window.navigator.standalone === true;
-
-      const [isInstalled, setIsInstalled] = useState(checkStandalone);
-      const [canNativePrompt, setCanNativePrompt] = useState(() => !!window.__deferredPwaPrompt);
-      const [guideOpen, setGuideOpen] = useState(false);
-
-      useEffect(() => {
-        const onReady = () => setCanNativePrompt(!!window.__deferredPwaPrompt);
-        const onInstalled = () => {
-          setIsInstalled(true);
-          setCanNativePrompt(false);
-          setGuideOpen(false);
-        };
-        window.addEventListener("pwa-prompt-ready", onReady);
-        window.addEventListener("pwa-installed", onInstalled);
-        return () => {
-          window.removeEventListener("pwa-prompt-ready", onReady);
-          window.removeEventListener("pwa-installed", onInstalled);
-        };
-      }, []);
-
-      const triggerInstall = async () => {
-        if (window.__deferredPwaPrompt) {
-          try {
-            window.__deferredPwaPrompt.prompt();
-            const choice = await window.__deferredPwaPrompt.userChoice;
-            if (choice && choice.outcome === "accepted") {
-              window.__deferredPwaPrompt = null;
-              setCanNativePrompt(false);
-            }
-            return;
-          } catch (_e) {
-            // Si falla el prompt nativo, mostramos la guía paso a paso
-          }
-        }
-        setGuideOpen(true);
-      };
-
-      return { isInstalled, canNativePrompt, guideOpen, setGuideOpen, triggerInstall };
-    }
-
-    function InstallAppModal({ onClose }) {
-      const ua = (navigator.userAgent || "").toLowerCase();
-      const isIOS = /iphone|ipad|ipod/.test(ua);
-      const isAndroid = /android/.test(ua);
-      const isInAppBrowser = /whatsapp|instagram|fbav|fban|wv/.test(ua);
-
-      return (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 text-slate-100 rounded-3xl border border-emerald-500/40 p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs flex items-center justify-center">
-                  J&amp;J
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-white">Instalar J&amp;J Finanzas como App</h3>
-                  <p className="text-[11px] text-emerald-300">Acceso directo a pantalla completa</p>
-                </div>
-              </div>
-              <button onClick={onClose} className="p-1.5 rounded-xl bg-slate-800 text-slate-300">
-                <Icon name="close" className="w-4 h-4" />
-              </button>
-            </div>
-
-            {isInAppBrowser && (
-              <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs space-y-1">
-                <div className="font-extrabold">Estás dentro del navegador interno de WhatsApp o red social</div>
-                <p>Toca los tres puntos arriba a la derecha y elige <strong>Abrir en Chrome</strong> (Android) o <strong>Abrir en Safari</strong> (iPhone) para que te deje instalar la app.</p>
-              </div>
-            )}
-
-            {isIOS ? (
-              <div className="space-y-2.5 text-xs text-slate-200 bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
-                <div className="font-extrabold text-emerald-300">Pasos en iPhone / iPad (debe abrirse en Safari):</div>
-                <p>1. Asegúrate de tener este enlace abierto en <strong>Safari</strong> (Apple no permite instalar web-apps desde otros navegadores).</p>
-                <p>2. Toca el botón <strong>Compartir</strong> (el cuadrado con una flecha hacia arriba en la barra de Safari).</p>
-                <p>3. Baja en el menú y toca <strong>Agregar a inicio</strong> (<em>Add to Home Screen</em>) y luego <strong>Agregar</strong>.</p>
-              </div>
-            ) : isAndroid ? (
-              <div className="space-y-2.5 text-xs text-slate-200 bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
-                <div className="font-extrabold text-emerald-300">Pasos en Android (Google Chrome):</div>
-                <p>1. Abre este enlace directamente en <strong>Google Chrome</strong>.</p>
-                <p>2. Toca los tres puntos <strong>⋮</strong> en la esquina superior derecha.</p>
-                <p>3. Toca <strong>Instalar aplicación</strong> (o <strong>Agregar a la pantalla principal → Instalar</strong>).</p>
-              </div>
-            ) : (
-              <div className="space-y-2.5 text-xs text-slate-200 bg-slate-950/80 p-4 rounded-2xl border border-slate-800">
-                <div className="font-extrabold text-emerald-300">Pasos en Computador (Chrome o Edge):</div>
-                <p>1. Mira el extremo derecho de la barra de direcciones (al lado de la estrella de favoritos).</p>
-                <p>2. Haz clic en el ícono de <strong>Instalar J&amp;J Finanzas</strong> (pantalla con una flecha hacia abajo) y confirma en <strong>Instalar</strong>.</p>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs"
-            >
-              Entendido
-            </button>
-          </div>
-        </div>
-      );
-    }
 
     // =========================================================================
     // PANTALLA DE INICIO DE SESIÓN PRIVADA (SUPABASE AUTH)
@@ -661,7 +521,6 @@
       const [loading, setLoading] = useState(false);
       const [msg, setMsg] = useState(null);
       const [showHelp, setShowHelp] = useState(false);
-      const pwa = usePwaInstall();
 
       const handleSubmit = async (e) => {
         e.preventDefault();
@@ -711,22 +570,11 @@
               <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-lg shadow-emerald-500/25">
                 J&amp;J
               </div>
-              <div className="flex-1">
+              <div>
                 <h1 className="text-xl font-extrabold tracking-tight text-white">J&amp;J Finanzas 2027</h1>
                 <p className="text-xs text-emerald-300/90 font-medium">Bóveda Privada del Hogar • Supabase Cloud</p>
               </div>
-              {!pwa.isInstalled && (
-                <button
-                  type="button"
-                  onClick={pwa.triggerInstall}
-                  className="px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-[11px] font-extrabold flex items-center gap-1 shrink-0"
-                >
-                  <Icon name="download" className="w-3.5 h-3.5" />
-                  <span>Instalar</span>
-                </button>
-              )}
             </div>
-            {pwa.guideOpen && <InstallAppModal onClose={() => pwa.setGuideOpen(false)} />}
 
             <div className="flex bg-slate-800/80 p-1 rounded-xl mb-5 text-xs font-semibold">
               <button
@@ -872,7 +720,6 @@
       const [movSubTab, setMovSubTab] = useState("todos");
       const [selectedMonth, setSelectedMonth] = useState(defaultMonthKey);
       const [balanceViewMode, setBalanceViewMode] = useState("aislado"); // 'aislado' | 'acumulado'
-      const pwa = usePwaInstall();
 
       // Estado sincronizado desde Supabase
       const [loadingData, setLoadingData] = useState(true);
@@ -1618,17 +1465,6 @@
               </div>
 
               <div className="flex items-center gap-1.5">
-                {!pwa.isInstalled && (
-                  <button
-                    onClick={pwa.triggerInstall}
-                    className="px-2.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 shadow-sm transition"
-                    title="Instalar como aplicación en este dispositivo"
-                  >
-                    <Icon name="download" className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Instalar App</span>
-                    <span className="sm:hidden">App</span>
-                  </button>
-                )}
                 <button
                   onClick={() => setPdfModalOpen(true)}
                   className="px-2.5 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-700 dark:text-violet-300 border border-violet-500/30 text-xs font-bold flex items-center gap-1 transition"
@@ -3179,10 +3015,6 @@
                 loadAllData(true);
               }}
             />
-          )}
-
-          {pwa.guideOpen && (
-            <InstallAppModal onClose={() => pwa.setGuideOpen(false)} />
           )}
 
           {recurringModal && (
